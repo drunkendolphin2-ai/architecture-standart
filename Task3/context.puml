@@ -28,7 +28,6 @@ Rel(ccEmp, bank, "Обрабатывает обращения", "Web UI")
 Rel(depositEmp, bank, "Управляет ставками, обрабатывает заявки", "Desktop / Web UI")
 Rel(creditEmp, bank, "Управляет ставками со стороны кредитов", "Desktop / Web UI")
 
-Rel(bank, partnerCC, "Передаёт информацию о ставках", "Файлы / SFTP")
 Rel(bank, telecom, "Отправка СМС клиентам", "API оператора")
 Rel(telecom, client, "СМС о подтверждении заявки", "СМС")
 Rel(telecom, client, "СМС об открытии депозита", "СМС")

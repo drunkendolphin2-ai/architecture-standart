@@ -1,0 +1,117 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+HIDE_STEREOTYPE()
+
+title Container diagram — Банк "Стандарт" (MVP открытия депозитов онлайн)
+
+' === Акторы ===
+Person(client, "Клиент", "Заходит на сайт/интернет-банк")
+Person(ccEmp, "Сотрудник кол-центра", "")
+Person(ccEmpPartner, "Сотрудник партнерского кол-центра", "")
+Person(depositEmp, "Сотрудник бэк-офиса депозитов", "")
+Person(creditEmp, "Сотрудник бэк-офиса кредитов", "")
+Person(branchEmp, "Сотрудник отделения", "")
+
+' === Внешние системы ===
+System_Ext(telecom, "Телеком-оператор", "Доставка СМС")
+
+System_Boundary(bank, "Банк «Стандарт»") {
+
+    ' === Сайт ===
+    Container(site, "Сайт", "PHP, React", "Маркетинговая информация + форма подачи заявки на депозит")
+
+    ' === Система кол-центра ===
+    Container(ccSystem, "Система кол-центра", "Java Spring Boot, React, PostgreSQL", "Обработка обращений клиентов")
+
+    ' === Интернет-банк ===
+    System_Boundary(ib, "Интернет-банк") {
+        Container(ibUI, "UI интернет-банка", "ASP.NET MVC 4.5", "Существующий веб-интерфейс + новые страницы депозитов")
+        Container(ibCore, "Ядро интернет-банка", "ASP.NET 4.5, .NET Framework", "Платежи, текущие счета, СМС-функционал")
+        ContainerDb(ibDb, "БД интернет-банка", "MS SQL", "Данные текущих операций")
+
+        Container(notifSvc, "Сервис уведомлений", "Java Spring Boot", "Слушает Kafka, отправляет СМС через шлюз")
+    }
+
+    ' === Kafka ===
+    Container(kafka, "Kafka", "Apache Kafka", "Шина событий между новыми сервисами и АБС")
+    Container(apiGw, "API Gateway", "Spring Cloud Gateway", "Маршрутизация запросов из ИБ в новые микросервисы")
+
+    ' === АБС ===
+    System_Boundary(abs, "АБС") {
+        Container(absDesktop, "Десктоп АБС", "Delphi", "Интерфейс сотрудников бэк-офиса и отделений")
+        Container(absCore, "Ядро АБС", "PL/SQL процедуры", "Логика учёта операций, бухгалтерия")
+        ContainerDb(absDb, "БД АБС", "Oracle", "Учётные данные банка")
+        Container(absAdapter, "Адаптер АБС", "Java Spring Boot", "Интеграция АБС с Kafka, чтение/публикация событий")
+        Container(absAdapterDb, "Read-реплика БД АБС", "Oracle", "Данные о заявках для поллинга")
+    }
+
+    Container(depositSvc, "Сервис депозитов", "Java Spring Boot", "Приём заявок из ИБ, публикация в Kafka")
+    ContainerDb(depositDb, "БД депозитов", "MS SQL", "Заявки и их статусы")
+
+    Container(ratesSvc, "Сервис ставок", "Java Spring Boot", "Управление ставками, разграничение доступа депозиты/кредиты")
+    ContainerDb(ratesDb, "БД ставок", "MS SQL", "Базовые и персональные ставки")
+    Container(ratesSFTP, "SFTP-сервер", "SFTP-сервер", "Файлы с актуальными депозитными ставками для внешних потребителей")
+
+    ' === СМС-шлюз ===
+    Container(smsGw, "СМС-шлюз", "—", "Внутренний шлюз банка к телеком-оператору")
+}
+
+' === Связи клиентов ===
+Rel(client, site, "Просматривает депозиты, оставляет заявку", "HTTPS")
+Rel(client, ibUI, "Просматривает депозиты, оставляет заявку", "HTTPS")
+
+' === Сайт → Кол-центр ===
+Rel(site, ccSystem, "Передаёт заявки от новых клиентов", "REST API")
+
+' === Кол-центр ===
+Rel(ccEmp, ccSystem, "Работает с обращениями/обращается за актуальными депозитными ставками", "Web UI")
+Rel(ccSystem, apiGw, "Получение актуальных ставок для консультаций", "REST API")
+
+' === Кол-центр партнера ===
+Rel(ccEmpPartner, ratesSFTP, "Скачивает файл с актуальными ставками через свою систему / SFTP-клиент", "SFTP")
+
+Rel(ibUI, apiGw, "Депозиты (новый функционал)", "HTTPS/REST")
+
+' === Интернет-банк: UI → старое ядро (существующее) ===
+Rel(apiGw, ibCore, "Платежи, счета (существующий функционал)", "HTTP")
+Rel(ibCore, ibDb, "Чтение/запись", "JDBC/SQL")
+Rel(ibCore, smsGw, "Существующий СМС-функционал", "—")
+Rel(ibCore, absDb, "Прямой доступ к БД АБС (платежи, счета — существующее)", "JDBC/SQL")
+
+' === Интернет-банк: UI → новые сервисы через Gateway ===
+Rel(apiGw, depositSvc, "Заявки на депозит", "REST")
+Rel(apiGw, ratesSvc, "Получение списка ставок", "REST")
+
+' === Новые сервисы ===
+Rel(depositSvc, depositDb, "Сохраняет заявки", "JDBC")
+Rel(depositSvc, kafka, "Публикует deposit.requested", "Kafka")
+
+Rel(ratesSvc, ratesDb, "CRUD ставок", "JDBC")
+Rel(ratesSvc, ratesSFTP, "Сохранение файла со ставками", "SFTP")
+Rel(site, apiGw, "Получение списка депозитов и ставок", "REST")
+
+Rel(depositEmp, ratesSvc, "Управление ставками депозитов", "Web UI")
+Rel(creditEmp, ratesSvc, "Управление ставками со стороны кредитов", "Web UI")
+
+' === Адаптер АБС ===
+Rel(kafka, absAdapter, "Читает deposit.requested", "Kafka")
+Rel(absAdapter, absCore, "Передаёт заявку", "Вызов PL/SQL процедур")
+Rel(absDb, absAdapterDb, "Репликация данных по заявке", "")
+Rel(absAdapter, absAdapterDb, "Поллинг статуса заявки", "JDBC")
+Rel(absAdapter, kafka, "Публикует deposit.confirmed после обработки", "Kafka")
+
+' === АБС ===
+Rel(absDesktop, absCore, "Работа с заявками и ставками", "—")
+Rel(absCore, absDb, "Чтение/запись", "—")
+
+Rel(depositEmp, absDesktop, "Обработка заявок в АБС", "Desktop")
+Rel(branchEmp, absDesktop, "Открытие депозитов в отделении", "Desktop")
+
+' === Уведомления ===
+Rel(kafka, notifSvc, "Читает deposit.confirmed", "Kafka")
+Rel(notifSvc, smsGw, "Отправка СМС", "API")
+Rel(smsGw, telecom, "Передача СМС", "API оператора")
+
+@enduml
