@@ -43,6 +43,7 @@ System_Boundary(bank, "Банк «Стандарт»") {
         Container(absCore, "Ядро АБС", "PL/SQL процедуры", "Логика учёта операций, бухгалтерия")
         ContainerDb(absDb, "БД АБС", "Oracle", "Учётные данные банка")
         Container(absAdapter, "Адаптер АБС", "Java Spring Boot", "Интеграция АБС с Kafka, чтение/публикация событий")
+        Container(absAdapterDb, "Read-реплика БД АБС", "Oracle", "Данные о заявках для поллинга")
     }
 
     Container(depositSvc, "Сервис депозитов", "Java Spring Boot", "Приём заявок из ИБ, публикация в Kafka")
@@ -91,6 +92,8 @@ Rel(creditEmp, ratesSvc, "Управление ставками со сторо�
 ' === Адаптер АБС ===
 Rel(kafka, absAdapter, "Читает deposit.requested", "Kafka")
 Rel(absAdapter, absCore, "Передаёт заявку", "Вызов PL/SQL процедур")
+Rel(absDb, absAdapterDb, "Репликация данных по заявке", "")
+Rel(absAdapter, absAdapterDb, "Поллинг статуса заявки", "JDBC")
 Rel(absAdapter, kafka, "Публикует deposit.confirmed после обработки", "Kafka")
 
 ' === АБС ===
