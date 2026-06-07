@@ -26,8 +26,8 @@ System_Boundary(bank, "Банк «Стандарт»") {
     Container(ccSystem, "Система кол-центра", "Java Spring Boot, React, PostgreSQL", "Обработка обращений клиентов")
 
     ' === Интернет-банк ===
+    Container(ibUI, "UI интернет-банка", "ASP.NET MVC 4.5", "Существующий веб-интерфейс + новые страницы депозитов")
     System_Boundary(ib, "Интернет-банк") {
-        Container(ibUI, "UI интернет-банка", "ASP.NET MVC 4.5", "Существующий веб-интерфейс + новые страницы депозитов")
         Container(ibCore, "Ядро интернет-банка", "ASP.NET 4.5, .NET Framework", "Платежи, текущие счета, СМС-функционал")
         ContainerDb(ibDb, "БД интернет-банка", "MS SQL", "Данные текущих операций")
 
